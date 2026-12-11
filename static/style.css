@@ -305,6 +305,7 @@ form input[type="time"],
 form select,
 form textarea,
 .card input[type="text"],
+.card input[type="time"],
 .card textarea {
   width: 100%;
   padding: 10px 12px;

@@ -433,7 +433,9 @@ def er_treningsdag_i_dag(conn, i_dag: date, restitusjon):
 # ---- Hva alkoholen gjør med deg ----
 
 MIN_DAGER_EFFEKT = 5
-KALORIER_PER_ENHET = 100
+# Eivin teller i øl: nesten alltid 0,5 l Isbjørn Lite (4,5 %) ≈ 1,5 alkoholenheter
+# og ca. 140 kcal. Feltet heter fortsatt alkohol_enheter i databasen, men betyr «antall øl».
+KALORIER_PER_OL = 140
 KALORIER_PER_KG = 7700
 ENHETER_NAAR_UKJENT = 2
 STANDARD_KR_PER_ENHET = 40
@@ -500,9 +502,9 @@ def lagre_alkohol_utgangspunkt(conn, enheter_per_uke, kr_per_enhet=None) -> dict
     enheter = _tall_eller_none(enheter_per_uke)
     kr = _tall_eller_none(kr_per_enhet) if kr_per_enhet not in (None, "") else STANDARD_KR_PER_ENHET
     if enheter is None or not 0 <= enheter <= 200:
-        raise ValueError("Skriv hvor mange enheter du drakk i en vanlig uke (0-200).")
+        raise ValueError("Skriv hvor mange øl du drakk i en vanlig uke (0-200).")
     if kr is None or not 0 < kr <= 500:
-        raise ValueError("Pris per enhet må være mellom 1 og 500 kr.")
+        raise ValueError("Pris per øl må være mellom 1 og 500 kr.")
     conn.execute("UPDATE innstillinger SET alkohol_utgangspunkt_uke = ?, alkohol_kr_per_enhet = ? WHERE id = 1",
                  (enheter, kr))
     conn.commit()
@@ -510,29 +512,38 @@ def lagre_alkohol_utgangspunkt(conn, enheter_per_uke, kr_per_enhet=None) -> dict
 
 
 def alkohol_spart(conn, i_dag: date = None):
-    """Enheter, kroner og kalorier spart mot «slik jeg drakk før», regnet over
-    alle dager siden første registrering (tomme dager = ingen alkohol).
-    Alkohol uten antall regnes som 2 enheter."""
+    """Øl, kroner og kalorier spart mot «slik jeg drakk før». Regnes bare over
+    HELE uker (man–søn), siden han før drakk mest i helgene: et ukesnitt fordelt
+    på hverdagene ville gitt falsk «gevinst» midt i uka. Uka han er i nå vises for
+    seg (denne_uka_brukt). Første uke teller bare dagene etter at han startet.
+    Tomme dager = ingen øl; alkohol uten antall regnes som 2 øl."""
     utgangspunkt = hent_alkohol_utgangspunkt(conn)
     if utgangspunkt is None:
         return None
-    dager = alkohol_per_dag(conn, i_dag or i_dag_oslo())
+    i_dag = i_dag or i_dag_oslo()
+    dager = alkohol_per_dag(conn, i_dag)
     if not dager:
         return None
-    faktisk = sum(
-        (enheter if enheter is not None else ENHETER_NAAR_UKJENT)
-        for alkohol, enheter in dager.values() if alkohol
-    )
-    rader = [{"dato": d} for d in dager]
-    spart = round(utgangspunkt["enheter_per_uke"] / 7 * len(rader) - faktisk, 1)
-    kalorier = round(spart * KALORIER_PER_ENHET)
+
+    def ol(alkohol, antall):
+        return (antall if antall is not None else ENHETER_NAAR_UKJENT) if alkohol else 0
+
+    denne_mandag = mandag_for(i_dag)
+    ferdige = {d: v for d, v in dager.items() if d < denne_mandag.isoformat()}
+    denne_uka = sum(ol(*v) for d, v in dager.items() if d >= denne_mandag.isoformat())
+    faktisk = sum(ol(*v) for v in ferdige.values())
+    spart = round(utgangspunkt["enheter_per_uke"] / 7 * len(ferdige) - faktisk, 1) if ferdige else 0
+    kalorier = round(spart * KALORIER_PER_OL)
     return {
         "enheter_spart": spart,
         "kr": round(spart * utgangspunkt["kr_per_enhet"]),
         "kalorier": kalorier,
         "kg": round(kalorier / KALORIER_PER_KG, 2),
-        "dager": len(rader),
-        "fra_dato": min(r["dato"] for r in rader),
+        "dager": len(ferdige),
+        "fra_dato": min(dager),
+        "til_dato": max(ferdige) if ferdige else None,
+        "denne_uka_brukt": denne_uka,
+        "vanlig_per_uke": utgangspunkt["enheter_per_uke"],
     }
 
 

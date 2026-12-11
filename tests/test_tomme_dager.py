@@ -51,8 +51,8 @@ def test_spart_teller_tomme_dager(db):
     livsstil.lagre_alkohol_utgangspunkt(db, 14, 40)
     _sett(db, "2026-11-16")
     _sett(db, "2026-11-21", alkohol=True, enheter=2)
-    s = livsstil.alkohol_spart(db, date(2026, 11, 22))  # 16.–22. = 7 dager, 22. tom (i dag) teller ikke
-    assert s["dager"] == 6 and s["enheter_spart"] == 10
+    s = livsstil.alkohol_spart(db, date(2026, 11, 23))  # hele uka 16.–22., tomme dager = ingen øl
+    assert s["dager"] == 7 and s["enheter_spart"] == 12
 
 
 def test_ukestatistikk_tomme_hverdager_alkoholfrie(db):

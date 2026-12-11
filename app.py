@@ -1292,7 +1292,7 @@ def api_helg():
     except (TypeError, ValueError):
         return jsonify({"error": "Skriv et tall"}), 400
     if isinstance(verdi, bool) or not 0 <= enheter <= 30:
-        return jsonify({"error": "Velg mellom 0 og 30 enheter"}), 400
+        return jsonify({"error": "Velg mellom 0 og 30 øl"}), 400
     sluttid = (data.get("sluttid") or livsstil.STANDARD_SLUTTID).strip()
     if not varsler._gyldig_tid(sluttid):
         return jsonify({"error": "Skriv sluttidspunktet som tt:mm, f.eks. 22:00"}), 400

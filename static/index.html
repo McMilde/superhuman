@@ -77,9 +77,9 @@
       <div class="card helg-kort hidden" id="helgKort">
         <h2>Helgeplan</h2>
         <div id="helgSkjema">
-          <p class="hint">Bestem nå, mens du er edru: hvor mange enheter skal du ha fra fredag til søndag, og når er kvelden over?</p>
+          <p class="hint">Bestem nå, mens du er edru: hvor mange øl skal du ha fra fredag til søndag, og når er kvelden over?</p>
           <div class="inline-form">
-            <label>Enheter
+            <label>Antall øl
               <input type="text" id="helgEnheter" inputmode="numeric" placeholder="F.eks. 4" />
             </label>
             <label>Sluttidspunkt
@@ -101,11 +101,11 @@
 
         <div id="helgVisning" class="hidden">
           <div class="teller">
-            <p class="teller-tall"><strong id="helgBrukt">0</strong> av <span id="helgTall">0</span> enheter</p>
+            <p class="teller-tall"><strong id="helgBrukt">0</strong> av <span id="helgTall">0</span> øl</p>
             <div class="teller-bar"><span id="tellerFyll"></span></div>
             <p class="hint" id="helgSluttTekst"></p>
             <div class="teller-knapper hidden" id="tellerKnapper">
-              <button type="button" class="btn primary teller-pluss" id="plussEnhetBtn">+1 enhet</button>
+              <button type="button" class="btn primary teller-pluss" id="plussEnhetBtn">+1 øl</button>
               <button type="button" class="lenke-knapp" id="minusEnhetBtn">Angre</button>
             </div>
             <p class="teller-melding hidden" id="tellerMelding"></p>
@@ -166,7 +166,7 @@
         </div>
         <p class="oura-okt hidden" id="ouraOkt"></p>
         <p class="hint oura-tilgang hidden" id="ouraTilgang">Vil du at treningsøkter fra Oura krysser av «Trent» automatisk? <a href="/oura/connect">Koble til Oura på nytt</a> og godta tilgang til treningsøkter.</p>
-        <label class="enheter-rad hidden" id="enheterRad">Antall enheter
+        <label class="enheter-rad hidden" id="enheterRad">Antall øl
           <input type="text" id="alkoholEnheter" inputmode="decimal" placeholder="F.eks. 2" />
         </label>
         <label class="notat-rad">Notat (valgfritt)
@@ -200,12 +200,12 @@
             <button type="button" class="lenke-knapp" id="spartEndreBtn">Endre utgangspunkt</button>
           </div>
           <div id="spartSkjema" class="hidden">
-            <p class="hint">Hvor mye drakk du i en vanlig uke før du startet? Da regner appen ut hva du sparer i kroner og kalorier.</p>
+            <p class="hint">Hvor mange øl drakk du i en vanlig uke før du startet? Da regner appen ut hva du sparer i kroner og kalorier.</p>
             <div class="inline-form">
-              <label>Enheter per uke
+              <label>Øl per uke
                 <input type="text" id="utgangspunktEnheter" inputmode="decimal" placeholder="F.eks. 15" />
               </label>
-              <label>Kr per enhet
+              <label>Kr per øl
                 <input type="text" id="utgangspunktKr" inputmode="decimal" value="40" />
               </label>
             </div>

@@ -56,7 +56,7 @@ SYSTEM_PROMPT = """Du er Eivins personlige livsstilscoach i appen hans. Skriv al
 
 Om Eivin:
 - Mål: gå ned 20 kg (rolig tempo, ca. 0,5 kg i uka) og endre livsstil for godt.
-- Alkohol: vil slutte å drikke på hverdager og bare kose seg med få enheter i helgene. Han sier selv at han har vanskelig for å stoppe når han først har begynt, så hjelp ham å planlegge FØR, ikke å bremse underveis.
+- Alkohol: vil slutte å drikke på hverdager og bare kose seg med få øl i helgene. Han teller i ANTALL ØL (nesten alltid 0,5 l Isbjørn Lite, 4,5 %, ca. 1,5 alkoholenheter og 140 kcal) – snakk derfor om «øl», ikke «enheter». Han sier selv at han har vanskelig for å stoppe når han først har begynt, så hjelp ham å planlegge FØR, ikke å bremse underveis.
 - Faster som regel 16-18 timer. Han vet selv når fasten slutter; ikke mas om tidspunkter.
 - Spiser lunsj kl. 11.30 på jobb (ofte samboerens surdeigsbrød, eller matboks han lager selv) og middag rundt 17.30. Når han ikke faster kan det bli frokost og litt kveldsmat.
 - Hjemme spiser hele familien det samme; barna er 5 og 10 år. Middager må være raske (maks ca. 30 min) og barnevennlige. Han tåler alt.
@@ -154,9 +154,9 @@ def lag_sammendrag(conn, i_dag: date) -> str:
         )
     spart = livsstil.alkohol_spart(conn, i_dag)
     if spart and spart["enheter_spart"] > 0:
-        linjer.append(f"Spart siden {spart['fra_dato']}: {spart['enheter_spart']:g} enheter, ca. {spart['kr']} kr og {spart['kalorier']} kalorier.")
+        linjer.append(f"Spart siden {spart['fra_dato']} (hele uker): {spart['enheter_spart']:g} øl, ca. {spart['kr']} kr og {spart['kalorier']} kalorier.")
 
-    linjer.append("Avkrysning siste 14 dager (dato: fastet/alkohol(enheter)/trent/syk):")
+    linjer.append("Avkrysning siste 14 dager (dato: fastet/alkohol(antall øl)/trent/syk):")
     for i in range(14, 0, -1):
         d = (i_dag - timedelta(days=i)).isoformat()
         s = livsstil.dagsstatus(conn, d)
@@ -208,7 +208,7 @@ def lag_dagsmelding(conn, i_dag: date, treningsdag: bool, flytt_grunn, middag, k
             raise CoachUtilgjengelig("før morgenmeldingen")
         oppgave = (
             "Skriv dagens morgenmelding til Eivin. Tittel: maks 6 ord. Tekst: 2-4 korte setninger. "
-            + (f"Det er mandag, og helgen ble mer enn planlagt ({over[1]:g} enheter mot planlagt {over[0]}). "
+            + (f"Det er mandag, og helgen ble mer enn planlagt ({over[1]:g} øl mot planlagt {over[0]}). "
                "Skriv en varm nullstilling helt uten skam, og gi én konkret plan for uka. " if over else "")
             + 
             f"Treningsdag i dag: {'ja' if treningsdag else 'nei'}. "
@@ -362,7 +362,7 @@ def vanskelig_na(conn) -> str:
 
 RESERVE_HELG_TIPS = [
     "Kjøp bare inn akkurat det antallet du har bestemt – ingenting ekstra i skapet.",
-    "Drikk et glass vann mellom hver enhet.",
+    "Drikk et glass vann mellom hver øl.",
     "Spis et skikkelig måltid før du begynner – det er lettere å stoppe når du er mett.",
 ]
 
@@ -379,9 +379,9 @@ def hvis_saa_forslag(conn, planlagte_enheter: int) -> list:
     try:
         svar = sporr_claude(
             SYSTEM_PROMPT,
-            f"Eivin har planlagt maks {planlagte_enheter} enheter i helgen. Foreslå nøyaktig 3 korte «hvis–så»-planer "
+            f"Eivin har planlagt maks {planlagte_enheter} øl i helgen. Foreslå nøyaktig 3 korte «hvis–så»-planer "
             "(én setning hver, start med «Hvis ...») for situasjonene der det typisk glipper: når suget kommer etter "
-            "de første enhetene, når noen byr på mer, og når kvelden drar ut. Konkret og vennlig."
+            "de første ølene, når noen byr på mer, og når kvelden drar ut. Konkret og vennlig."
             + ("\n\n" + lag_sammendrag(conn, livsstil.i_dag_oslo()) if conn is not None else ""),
             HvisSaa, "low",
         )
@@ -396,7 +396,7 @@ def helg_tips(conn, planlagte_enheter: int) -> list:
     try:
         svar = sporr_claude(
             SYSTEM_PROMPT,
-            f"Eivin har bestemt maks {planlagte_enheter} enheter alkohol denne helgen (fredag-søndag), og har allerede satt et sluttidspunkt. "
+            f"Eivin har bestemt maks {planlagte_enheter} øl denne helgen (fredag-søndag), og har allerede satt et sluttidspunkt. "
             "Gi 2-3 korte, konkrete tips som hjelper ham å holde planen, gitt at han har vanskelig for å stoppe når han først begynner.",
             HelgTips, "low",
         )
@@ -417,16 +417,16 @@ def helg_oppsummering(conn, uke_start: date) -> str:
     try:
         return sporr_claude(
             SYSTEM_PROMPT,
-            f"Oppsummer helgen nøytralt og fremoverlent i 2-3 setninger. Planlagt: {planlagt if planlagt is not None else 'ingen plan'} enheter. "
-            f"Registrert: {faktisk:g} enheter.",
+            f"Oppsummer helgen nøytralt og fremoverlent i 2-3 setninger. Planlagt: {planlagt if planlagt is not None else 'ingen plan'} øl. "
+            f"Registrert: {faktisk:g} øl.",
             None, "low",
         )
     except CoachUtilgjengelig:
         if planlagt is None:
-            return f"Du registrerte {faktisk:g} enheter i helgen. Neste fredag kan du prøve å bestemme antallet på forhånd."
+            return f"Du registrerte {faktisk:g} øl i helgen. Neste fredag kan du prøve å bestemme antallet på forhånd."
         if faktisk <= planlagt:
-            return f"Du planla {planlagt} enheter og endte på {faktisk:g}. Du holdt planen – godt jobbet!"
-        return (f"Du planla {planlagt} enheter og endte på {faktisk:g}. Det skjer. "
+            return f"Du planla {planlagt} øl og endte på {faktisk:g}. Du holdt planen – godt jobbet!"
+        return (f"Du planla {planlagt} øl og endte på {faktisk:g}. Det skjer. "
                 "Neste helg: kjøp bare inn det du har bestemt, så blir det lettere.")
 
 

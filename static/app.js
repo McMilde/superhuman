@@ -260,13 +260,20 @@ async function lastAlkoholInnsikt() {
     if (!s) {
       $("spartHoved").textContent = "Kryss av noen dager, så regner appen ut hva du sparer.";
       $("spartUnder").textContent = "";
-    } else if (s.enheter_spart > 0) {
-      $("spartHoved").textContent = `${tall(s.kr)} kr og ${tall(s.kalorier)} kalorier`;
-      $("spartUnder").textContent =
-        `Siden ${kortDato(s.fra_dato)}: ${tall(s.enheter_spart, s.enheter_spart % 1 ? 1 : 0)} færre enheter enn før – omtrent ${tall(s.kg, 1)} kg fett.`;
     } else {
-      $("spartHoved").textContent = "Ingen besparelse ennå";
-      $("spartUnder").textContent = `Siden ${kortDato(s.fra_dato)} har du drukket omtrent som før. Hver alkoholfrie dag teller fra nå.`;
+      const ol = (n) => tall(n, n % 1 ? 1 : 0);
+      const denneUka = `Denne uka så langt: ${ol(s.denne_uka_brukt)} øl (før: ca. ${ol(s.vanlig_per_uke)} i uka).`;
+      if (!s.til_dato) {
+        $("spartHoved").textContent = "Regnes ut etter første hele uke";
+        $("spartUnder").textContent = `Spart telles per hele uke (mandag–søndag), så tallet ikke hopper opp og ned midt i uka. ${denneUka}`;
+      } else if (s.enheter_spart > 0) {
+        $("spartHoved").textContent = `${tall(s.kr)} kr og ${tall(s.kalorier)} kalorier`;
+        $("spartUnder").textContent =
+          `${kortDato(s.fra_dato)}–${kortDato(s.til_dato)}: ${ol(s.enheter_spart)} færre øl enn før – omtrent ${tall(s.kg, 1)} kg fett. ${denneUka}`;
+      } else {
+        $("spartHoved").textContent = "Ingen besparelse ennå";
+        $("spartUnder").textContent = `${kortDato(s.fra_dato)}–${kortDato(s.til_dato)} har du drukket omtrent som før. ${denneUka}`;
+      }
     }
   }
 }
@@ -503,7 +510,7 @@ function visUkemal(m, tvingValg = false) {
       statRute(st.planlagte_treningsdager ? `${st.treningsdager}/${st.planlagte_treningsdager}` : st.treningsdager, "treningsdager"),
     ];
     if (st.vekt_endring != null) ruter.push(statRute(`${st.vekt_endring > 0 ? "+" : ""}${tall(st.vekt_endring, 1)} kg`, "vekt"));
-    else ruter.push(statRute(tall(st.helg_enheter, st.helg_enheter % 1 ? 1 : 0), "enheter i helgen"));
+    else ruter.push(statRute(tall(st.helg_enheter, st.helg_enheter % 1 ? 1 : 0), "øl i helgen"));
     stEl.innerHTML = ruter.join("");
     stEl.classList.remove("hidden");
   } else {

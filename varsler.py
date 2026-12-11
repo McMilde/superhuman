@@ -201,7 +201,7 @@ def _jobb_middag(conn, i_dag, synk, sender):
 
 def _jobb_helg(conn, i_dag, synk, sender):
     send_til_alle(conn, "Helgeplan",
-                  "Hvor mange enheter skal du ha i helgen? Bestem det nå, mens du er edru.", "/#helg", sender=sender)
+                  "Hvor mange øl skal du ha i helgen? Bestem det nå, mens du er edru.", "/#helg", sender=sender)
     return True
 
 
@@ -255,7 +255,7 @@ def _jobb_sluttid(conn, i_dag, synk, sender):
     planlagt = plan["planlagte_enheter"]
     hale = "Godt holdt – nå er kvelden over." if brukt <= planlagt else "Nå er det lurt å bytte til vann."
     send_til_alle(conn, f"Klokka er {plan['sluttid']}",
-                  f"Sluttidspunktet ditt. Du har brukt {brukt:g} av {planlagt} enheter i helgen. {hale}", "/#helg",
+                  f"Sluttidspunktet ditt. Du har drukket {brukt:g} av {planlagt} øl i helgen. {hale}", "/#helg",
                   sender=sender)
     return True
 

@@ -97,17 +97,17 @@ def test_spart_regner_kroner_og_kalorier(db):
     livsstil.lagre_alkohol_utgangspunkt(db, 14, 40)
     for i in range(7):
         _sett(db, (date(2026, 11, 16) + timedelta(days=i)).isoformat(), i == 5, 2 if i == 5 else None)
-    s = livsstil.alkohol_spart(db, date(2026, 11, 22))
+    s = livsstil.alkohol_spart(db, date(2026, 11, 23))
     assert s["enheter_spart"] == 12
-    assert s["kr"] == 480 and s["kalorier"] == 1200
-    assert s["kg"] == pytest.approx(0.16, abs=0.01)
+    assert s["kr"] == 480 and s["kalorier"] == 1680
+    assert s["kg"] == pytest.approx(0.22, abs=0.01)
     assert s["fra_dato"] == "2026-11-16"
 
 
 def test_spart_alkohol_uten_antall_regnes_som_to(db):
     livsstil.lagre_alkohol_utgangspunkt(db, 7, 40)
     _sett(db, "2026-11-16", True)
-    assert livsstil.alkohol_spart(db, date(2026, 11, 16))["enheter_spart"] == -1
+    assert livsstil.alkohol_spart(db, date(2026, 11, 23))["enheter_spart"] == 5  # 7 − 2
 
 
 # ---- API ----
