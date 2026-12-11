@@ -52,16 +52,16 @@ def test_alkoholfri_rekke_teller_med_i_dag_nar_registrert(db):
     assert livsstil.alkoholfrie_hverdager_pa_rad(db, date(2026, 11, 18)) == 2
 
 
-def test_alkoholfri_rekke_ett_hull_tilgis(db):
+def test_alkoholfri_rekke_tom_dag_teller_som_alkoholfri(db):
     _sett(db, "2026-11-16", False)
-    # tirsdag 17 ikke registrert – første glipp er lov
-    assert livsstil.alkoholfrie_hverdager_pa_rad(db, date(2026, 11, 18)) == 1
+    # tirsdag 17 står tom = ingen alkohol
+    assert livsstil.alkoholfrie_hverdager_pa_rad(db, date(2026, 11, 18)) == 2
 
 
-def test_alkoholfri_rekke_to_hull_bryter(db):
+def test_alkoholfri_rekke_flere_tomme_dager(db):
     _sett(db, "2026-11-16", False)
-    # tirsdag 17 og onsdag 18 ikke registrert
-    assert livsstil.alkoholfrie_hverdager_pa_rad(db, date(2026, 11, 19)) == 0
+    # tirsdag 17 og onsdag 18 tomme, i dag (torsdag 19) ikke ferdig
+    assert livsstil.alkoholfrie_hverdager_pa_rad(db, date(2026, 11, 19)) == 3
 
 
 def test_oversikt_viser_trening_fra_dagssjekk(client, db):

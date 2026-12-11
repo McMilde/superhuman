@@ -23,25 +23,28 @@ def test_beste_rekke_ingen_data(db):
     assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 23)) == 0
 
 
-def test_beste_rekke_husker_lengste(db):
+def test_beste_rekke_husker_lengste_tomme_dager_teller(db):
     for d in ("2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"):  # man-tor uke 1
         _sett(db, d, False)
     _sett(db, "2026-11-12", True)  # torsdag uke 2 bryter
     for d in ("2026-11-16", "2026-11-17"):
         _sett(db, d, False)
-    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 18)) == 4
+    # 9.–11. nov står tomme (= alkoholfrie), torsdag 12. tilgis med frikortet
+    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 18)) == 9
 
 
-def test_beste_rekke_ett_hull_tilgis(db):
+def test_beste_rekke_tom_dag_er_alkoholfri(db):
     _sett(db, "2026-11-02", False)
-    _sett(db, "2026-11-04", False)  # tirsdag mangler – tilgis
-    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 5)) == 2
+    _sett(db, "2026-11-04", False)  # tirsdag tom = alkoholfri
+    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 5)) == 3
 
 
-def test_beste_rekke_to_hull_bryter(db):
+def test_beste_rekke_to_alkoholdager_bryter(db):
     _sett(db, "2026-11-02", False)
-    _sett(db, "2026-11-05", False)  # tirsdag og onsdag mangler
-    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 6)) == 1
+    _sett(db, "2026-11-03", True)   # tilgis
+    _sett(db, "2026-11-04", False)
+    _sett(db, "2026-11-05", True)   # ny glipp innen en uke
+    assert livsstil.beste_alkoholfrie_rekke(db, date(2026, 11, 6)) == 2
 
 
 def test_beste_rekke_hopper_over_helg(db):
@@ -94,7 +97,7 @@ def test_spart_regner_kroner_og_kalorier(db):
     livsstil.lagre_alkohol_utgangspunkt(db, 14, 40)
     for i in range(7):
         _sett(db, (date(2026, 11, 16) + timedelta(days=i)).isoformat(), i == 5, 2 if i == 5 else None)
-    s = livsstil.alkohol_spart(db)
+    s = livsstil.alkohol_spart(db, date(2026, 11, 22))
     assert s["enheter_spart"] == 12
     assert s["kr"] == 480 and s["kalorier"] == 1200
     assert s["kg"] == pytest.approx(0.16, abs=0.01)
@@ -104,7 +107,7 @@ def test_spart_regner_kroner_og_kalorier(db):
 def test_spart_alkohol_uten_antall_regnes_som_to(db):
     livsstil.lagre_alkohol_utgangspunkt(db, 7, 40)
     _sett(db, "2026-11-16", True)
-    assert livsstil.alkohol_spart(db)["enheter_spart"] == -1
+    assert livsstil.alkohol_spart(db, date(2026, 11, 16))["enheter_spart"] == -1
 
 
 # ---- API ----

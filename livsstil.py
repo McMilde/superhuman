@@ -164,31 +164,47 @@ def dagsstatus(conn, dato):
 FRIKORT_DAGER = 7
 
 
-def rekke_status(conn, i_dag: date) -> dict:
-    """Alkoholfrie hverdager (man-tor) på rad, med ett frikort: én glipp
-    (alkohol eller glemt avkrysning) tilgis, men en ny glipp innen 7 dager
-    nullstiller rekka. Fre-søn hopper over. I dag teller bare når den er
-    registrert. Glipper tilgis bare når det finnes en rekke å redde."""
-    rader = {r["dato"]: r["alkohol"] for r in conn.execute("SELECT dato, alkohol FROM dagssjekk")}
+def alkohol_per_dag(conn, i_dag: date, fra: date = None) -> dict:
+    """{dato: (alkohol, enheter)} for hver dag fra første registrering (eller
+    `fra`) til og med i dag. Regel (Eivins ønske): har han ikke krysset av for
+    alkohol, har han ikke drukket – også på dager som står helt tomme. Dagen i
+    dag tas bare med når den er registrert, siden den ikke er over ennå."""
+    rader = {r["dato"]: (r["alkohol"], r["alkohol_enheter"])
+             for r in conn.execute("SELECT dato, alkohol, alkohol_enheter FROM dagssjekk")}
     if not rader:
-        return {"naa": 0, "beste": 0, "frikort_brukt": False}
+        return {}
     d = date.fromisoformat(min(rader))
+    if fra is not None and fra > d:
+        d = fra
+    dager = {}
+    while d <= i_dag:
+        iso = d.isoformat()
+        if iso in rader:
+            dager[iso] = rader[iso]
+        elif d < i_dag:
+            dager[iso] = (0, None)
+        d += timedelta(days=1)
+    return dager
+
+
+def rekke_status(conn, i_dag: date) -> dict:
+    """Alkoholfrie hverdager (man-tor) på rad, med ett frikort: én dag med
+    alkohol tilgis, men en ny innen 7 dager nullstiller rekka. Fre-søn hopper
+    over. Tomme dager regnes som alkoholfrie (se alkohol_per_dag)."""
     naa = beste = 0
     tilgitt = None
-    while d <= i_dag:
-        if d.isoweekday() <= 4:
-            alkohol = rader.get(d.isoformat())
-            if alkohol is None and d == i_dag:
-                pass
-            elif alkohol == 0:
-                naa += 1
-                beste = max(beste, naa)
-            elif naa > 0 and (tilgitt is None or (d - tilgitt).days > FRIKORT_DAGER):
-                tilgitt = d
-            else:
-                naa = 0
-                tilgitt = None
-        d += timedelta(days=1)
+    for iso, (alkohol, _) in sorted(alkohol_per_dag(conn, i_dag).items()):
+        d = date.fromisoformat(iso)
+        if d.isoweekday() > 4:
+            continue
+        if not alkohol:
+            naa += 1
+            beste = max(beste, naa)
+        elif naa > 0 and (tilgitt is None or (d - tilgitt).days > FRIKORT_DAGER):
+            tilgitt = d
+        else:
+            naa = 0
+            tilgitt = None
     frikort = tilgitt is not None and (i_dag - tilgitt).days <= FRIKORT_DAGER
     return {"naa": naa, "beste": beste, "frikort_brukt": frikort}
 
@@ -439,11 +455,13 @@ def alkohol_effekt(conn, i_dag: date) -> dict:
     for r in conn.execute("SELECT dato, type, verdi FROM oura_malinger WHERE type IN ('restitusjon_score', 'sovn_score')"):
         oura.setdefault(r["dato"], {})[r["type"]] = r["verdi"]
     grupper = {True: {"restitusjon": [], "sovn": []}, False: {"restitusjon": [], "sovn": []}}
-    for r in conn.execute("SELECT dato, alkohol FROM dagssjekk WHERE dato >= ? AND dato < ?", (fra, i_dag.isoformat())):
-        neste = oura.get((date.fromisoformat(r["dato"]) + timedelta(days=1)).isoformat(), {})
+    for iso, (alkohol, _) in alkohol_per_dag(conn, i_dag, date.fromisoformat(fra)).items():
+        if iso >= i_dag.isoformat():
+            continue
+        neste = oura.get((date.fromisoformat(iso) + timedelta(days=1)).isoformat(), {})
         if "restitusjon_score" not in neste:
             continue
-        g = grupper[bool(r["alkohol"])]
+        g = grupper[bool(alkohol)]
         g["restitusjon"].append(neste["restitusjon_score"])
         if "sovn_score" in neste:
             g["sovn"].append(neste["sovn_score"])
@@ -491,19 +509,21 @@ def lagre_alkohol_utgangspunkt(conn, enheter_per_uke, kr_per_enhet=None) -> dict
     return hent_alkohol_utgangspunkt(conn)
 
 
-def alkohol_spart(conn):
+def alkohol_spart(conn, i_dag: date = None):
     """Enheter, kroner og kalorier spart mot «slik jeg drakk før», regnet over
-    dagene som er registrert. Alkohol uten antall regnes som 2 enheter."""
+    alle dager siden første registrering (tomme dager = ingen alkohol).
+    Alkohol uten antall regnes som 2 enheter."""
     utgangspunkt = hent_alkohol_utgangspunkt(conn)
     if utgangspunkt is None:
         return None
-    rader = conn.execute("SELECT dato, alkohol, alkohol_enheter FROM dagssjekk").fetchall()
-    if not rader:
+    dager = alkohol_per_dag(conn, i_dag or i_dag_oslo())
+    if not dager:
         return None
     faktisk = sum(
-        (r["alkohol_enheter"] if r["alkohol_enheter"] is not None else ENHETER_NAAR_UKJENT)
-        for r in rader if r["alkohol"]
+        (enheter if enheter is not None else ENHETER_NAAR_UKJENT)
+        for alkohol, enheter in dager.values() if alkohol
     )
+    rader = [{"dato": d} for d in dager]
     spart = round(utgangspunkt["enheter_per_uke"] / 7 * len(rader) - faktisk, 1)
     kalorier = round(spart * KALORIER_PER_ENHET)
     return {
@@ -620,11 +640,12 @@ def helg_over_plan(conn, i_dag: date):
 
 # ---- Søndagssjekk og ukemål ----
 
-def ukestatistikk(conn, uke_start: date) -> dict:
+def ukestatistikk(conn, uke_start: date, i_dag: date = None) -> dict:
     datoer = [(uke_start + timedelta(days=i)).isoformat() for i in range(7)]
     rader = {r["dato"]: r for r in conn.execute(
         "SELECT * FROM dagssjekk WHERE dato IN ({})".format(",".join("?" * 7)), datoer)}
-    hverdager = [rader[d] for d in datoer[:4] if d in rader]
+    alkohol = alkohol_per_dag(conn, i_dag or i_dag_oslo(), uke_start)
+    hverdager = [alkohol[d] for d in datoer[:4] if d in alkohol]
     helg = [rader[d] for d in datoer[4:] if d in rader]
     vekter = conn.execute(
         "SELECT vekt_kg FROM vektlogg WHERE dato >= ? AND dato <= ? ORDER BY dato, id", (datoer[0], datoer[-1])
@@ -632,7 +653,7 @@ def ukestatistikk(conn, uke_start: date) -> dict:
     plan = hent_ukeplan(conn, uke_start)
     return {
         "uke_start": uke_start.isoformat(),
-        "alkoholfrie_hverdager": sum(1 for r in hverdager if not r["alkohol"]),
+        "alkoholfrie_hverdager": sum(1 for a, _ in hverdager if not a),
         "registrerte_hverdager": len(hverdager),
         "fastedager": sum(1 for r in rader.values() if r["fastet"]),
         "treningsdager": sum(1 for r in rader.values() if r["trent"]),

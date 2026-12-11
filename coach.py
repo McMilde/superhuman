@@ -152,7 +152,7 @@ def lag_sammendrag(conn, i_dag: date) -> str:
             f"Hans egne Oura-tall: restitusjon dagen etter alkohol {effekt['restitusjon_med']} mot "
             f"{effekt['restitusjon_uten']} ellers; søvn {effekt['sovn_med']} mot {effekt['sovn_uten']}."
         )
-    spart = livsstil.alkohol_spart(conn)
+    spart = livsstil.alkohol_spart(conn, i_dag)
     if spart and spart["enheter_spart"] > 0:
         linjer.append(f"Spart siden {spart['fra_dato']}: {spart['enheter_spart']:g} enheter, ca. {spart['kr']} kr og {spart['kalorier']} kalorier.")
 
@@ -161,7 +161,7 @@ def lag_sammendrag(conn, i_dag: date) -> str:
         d = (i_dag - timedelta(days=i)).isoformat()
         s = livsstil.dagsstatus(conn, d)
         if s is None:
-            linjer.append(f"- {d}: ikke registrert")
+            linjer.append(f"- {d}: ingen avkrysning (regnes som uten alkohol – ingen kryss betyr at han ikke drakk)")
             continue
         alk = f"ja ({s['alkohol_enheter']:g})" if s["alkohol"] and s["alkohol_enheter"] else ("ja" if s["alkohol"] else "nei")
         linjer.append(

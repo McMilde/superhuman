@@ -80,8 +80,9 @@ def test_ukestatistikk(db):
     _sett(db, "2026-11-21", alkohol=True, enheter=4)
     db.execute("INSERT INTO vektlogg (dato, vekt_kg) VALUES ('2026-11-16', 100.4), ('2026-11-22', 99.8)")
     db.commit()
-    st = livsstil.ukestatistikk(db, MAN)
-    assert st["alkoholfrie_hverdager"] == 2 and st["registrerte_hverdager"] == 3
+    st = livsstil.ukestatistikk(db, MAN, date(2026, 11, 25))
+    # torsdag 19. står tom = alkoholfri
+    assert st["alkoholfrie_hverdager"] == 3 and st["registrerte_hverdager"] == 4
     assert st["fastedager"] == 2 and st["treningsdager"] == 2 and st["planlagte_treningsdager"] == 3
     assert st["helg_enheter"] == 4 and st["vekt_endring"] == pytest.approx(-0.6)
 

@@ -1113,9 +1113,11 @@ def api_historikk():
         status["ukedag_navn"] = UKEDAGER[date.fromisoformat(dato).isoweekday() - 1]
         dager.append(status)
 
-    grense = (livsstil.i_dag_oslo() - timedelta(days=30)).isoformat()
+    i_dag = livsstil.i_dag_oslo()
+    grense = (i_dag - timedelta(days=30)).isoformat()
     siste = [d for d in dager if d["dato"] >= grense]
-    hverdager = [d for d in siste if date.fromisoformat(d["dato"]).isoweekday() <= 4]
+    alkohol = livsstil.alkohol_per_dag(db, i_dag, i_dag - timedelta(days=30))
+    hverdager = [a for iso, (a, _) in alkohol.items() if date.fromisoformat(iso).isoweekday() <= 4]
     return jsonify({
         "dager": dager,
         "stats": {
@@ -1123,7 +1125,7 @@ def api_historikk():
             "fastedager": sum(1 for d in siste if d["fastet"]),
             "treningsdager": sum(1 for d in siste if d["trent"]),
             "alkoholfrie_hverdager_prosent": (
-                round(100 * sum(1 for d in hverdager if not d["alkohol"]) / len(hverdager)) if hverdager else 0
+                round(100 * sum(1 for a in hverdager if not a) / len(hverdager)) if hverdager else 0
             ),
         },
     })
@@ -1377,7 +1379,7 @@ def api_alkohol_innsikt():
         "beste_rekke": rekke["beste"],
         "frikort_brukt": rekke["frikort_brukt"],
         "effekt": livsstil.alkohol_effekt(db, i_dag),
-        "spart": livsstil.alkohol_spart(db),
+        "spart": livsstil.alkohol_spart(db, i_dag),
         "utgangspunkt": livsstil.hent_alkohol_utgangspunkt(db),
     })
 
